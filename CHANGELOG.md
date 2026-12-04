@@ -2,6 +2,13 @@
 
 ## Content Management SDK For Python
 ---
+## v1.13.0
+
+#### Date: 04 December 2026
+
+- Taxonomy: added `publish(data)`, `localize(data, locale)` and `unlocalize(locale)`. A 2xx on publish means accepted, not completed. (DX-10478)
+
+---
 ## v1.12.0
 
 #### Date: 12 November 2026
