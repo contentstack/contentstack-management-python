@@ -101,6 +101,7 @@ OWNERSHIP_TOKEN_REQUIRED = "Ownership Token is required. Provide a valid Ownersh
 
 # Taxonomy messages
 TAXONOMY_UID_REQUIRED = "Taxonomy UID is required. Provide a valid Taxonomy UID and try again."
+TAXONOMY_UID_NOT_ALLOWED = "Taxonomy UID is not allowed for this call. Publish is collection-level: call taxonomy() without a Taxonomy UID and try again."
 
 # Terms messages
 TERMS_UID_REQUIRED = "Terms UID is required. Provide a valid Terms UID and try again."
