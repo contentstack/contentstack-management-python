@@ -189,6 +189,46 @@ class Taxonomy(Parameter):
         url = f"{self.path}/publish"
         return self.client.post(url, headers = self.client.headers, data=data, params = self.params)
 
+    def unpublish(self, data: dict):
+        """
+        The "Unpublish taxonomies" call starts a job that unpublishes one or more taxonomies from the
+        given environments and locales. It is collection-level: call it from taxonomy() without a
+        Taxonomy UID. It takes the same payload as `publish`.
+
+        Unpublish removes the taxonomy and its terms from the chosen environments and locales. Entries that
+        reference its terms stay published, but the terms stop resolving in delivery responses.
+
+        A 2xx response means the unpublish request was ACCEPTED and queued. It does not mean the
+        unpublish has completed. To confirm the outcome, check the publish queue with
+        `client.stack('api_key').publish_queue().find()`, or subscribe to the publish-failure webhooks.
+
+        Note: a `branch` header set through `add_header` is written to the client-wide
+        `client.client.headers` and stays set for later calls on the same client (params are per instance).
+
+        :param data: The `data` parameter is the payload that you want to send in the request body.
+        It should be a dictionary with `locales`, `environments` and `items`, where each item is `{"uid": ...}`.
+        :return: Json, with the acknowledgement of the accepted unpublish request.
+
+        -------------------------------
+        [Example:]
+            >>> data = {
+            >>>     "locales": ["en-us"],
+            >>>     "environments": ["development"],
+            >>>     "items": [{"uid": "taxonomy_1"}]
+            >>> }
+            >>> import contentstack_management
+            >>> client = contentstack_management.Client(authtoken='your_authtoken')
+            >>> result = client.stack('api_key').taxonomy().unpublish(data).json()
+
+        -------------------------------
+        """
+        if self.taxonomy_uid:
+            raise ArgumentException(TAXONOMY_UID_NOT_ALLOWED)
+
+        data = json.dumps(data)
+        url = f"{self.path}/unpublish"
+        return self.client.post(url, headers = self.client.headers, data=data, params = self.params)
+
     def localize(self, data: dict, locale: str):
         """
         The "Localize taxonomy" call creates a localized version of a taxonomy in the given locale.

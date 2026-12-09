@@ -245,3 +245,82 @@ class taxonomyUnitTests(unittest.TestCase):
 
     def test_publish_signature_is_exactly_self_and_data(self):
         self.assertEqual(list(inspect.signature(Taxonomy.publish).parameters), ["self", "data"])
+
+    # ---- unpublish ----
+
+    def test_unpublish_one_taxonomy_from_one_environment_and_locale_posts_flat_body(self):
+        data = self._publish_payload()
+        response = self.client.stack(api_key).taxonomy().unpublish(data)
+        self.assertEqual(response.request.url, f"{self.client.endpoint}taxonomies/unpublish")
+        self.assertEqual(response.request.method, "POST")
+        self.assertEqual(response.request.headers["Content-Type"], "application/json")
+        self.assertEqual(json.loads(response.request.body), data)
+
+    def test_unpublish_multiple_locales_and_environments_sends_all_in_one_request(self):
+        data = self._publish_payload(locales=["en-us", "fr-fr"], environments=["development", "production"])
+        response = self.client.stack(api_key).taxonomy().unpublish(data)
+        body = json.loads(response.request.body)
+        self.assertEqual(body["locales"], ["en-us", "fr-fr"])
+        self.assertEqual(body["environments"], ["development", "production"])
+        self.assertEqual(response.request.method, "POST")
+
+    def test_unpublish_with_branch_sends_branch_header_and_no_branch_query_param(self):
+        taxonomy = self.client.stack(api_key).taxonomy()
+        taxonomy.add_header("branch", "feature_branch")
+        response = taxonomy.unpublish(self._publish_payload())
+        self.assertEqual(response.request.headers["branch"], "feature_branch")
+        self.assertNotIn("branch", response.request.url)
+        self.assertEqual(response.request.url, f"{self.client.endpoint}taxonomies/unpublish")
+
+    def test_unpublish_items_carry_uid_only_and_never_term_uid(self):
+        data = self._publish_payload(items=[{"uid": "taxonomy_1"}, {"uid": "taxonomy_2"}])
+        response = self.client.stack(api_key).taxonomy().unpublish(data)
+        body = json.loads(response.request.body)
+        self.assertEqual(body["items"], [{"uid": "taxonomy_1"}, {"uid": "taxonomy_2"}])
+        self.assertNotIn("term_uid", response.request.body)
+
+    def test_unpublish_docstring_says_2xx_means_accepted_and_points_at_monitoring(self):
+        doc = (Taxonomy.unpublish.__doc__ or "").lower()
+        self.assertIn("accepted", doc)
+        self.assertIn("2xx", doc)
+        self.assertIn("publish_queue().find()", doc)
+        self.assertIn("webhook", doc)
+
+    def test_unpublish_docstring_documents_what_unpublish_removes_and_what_stays_published(self):
+        doc = (Taxonomy.unpublish.__doc__ or "").lower()
+        self.assertIn("removes the taxonomy and its terms", doc)
+        self.assertIn("entries", doc)
+        self.assertIn("stay published", doc)
+        self.assertIn("stop resolving", doc)
+
+    def test_unpublish_on_uid_bound_instance_raises_argument_exception(self):
+        taxonomy = self.client.stack(api_key).taxonomy(taxonomy_uid)
+        with self.assertRaises(ArgumentException) as ctx:
+            taxonomy.unpublish(self._publish_payload())
+        self.assertEqual(str(ctx.exception), _messages.TAXONOMY_UID_NOT_ALLOWED)
+        # The shared message names both calls, so an unpublish error does not read as a publish-only rule.
+        self.assertIn("Publish and unpublish are collection-level", str(ctx.exception))
+
+    def test_unpublish_with_empty_string_uid_is_treated_as_collection_level(self):
+        # Same as publish: "" is falsy, so the guard rejects only a truthy uid.
+        response = self.client.stack(api_key).taxonomy("").unpublish(self._publish_payload())
+        self.assertEqual(response.request.url, f"{self.client.endpoint}taxonomies/unpublish")
+
+    def test_unpublish_sends_empty_locales_environments_and_items_as_given(self):
+        data = {"locales": [], "environments": [], "items": []}
+        response = self.client.stack(api_key).taxonomy().unpublish(data)
+        self.assertEqual(response.request.method, "POST")
+        self.assertEqual(json.loads(response.request.body), data)
+
+    def test_unpublish_params_do_not_leak_into_a_later_taxonomy_instance(self):
+        first = self.client.stack(api_key).taxonomy()
+        first.add_param("include_branch", True)
+        first_response = first.unpublish(self._publish_payload())
+        self.assertEqual(first_response.request.url,
+                         f"{self.client.endpoint}taxonomies/unpublish?include_branch=True")
+        second = self.client.stack(api_key).taxonomy()
+        response = second.unpublish(self._publish_payload())
+        self.assertEqual(response.request.url, f"{self.client.endpoint}taxonomies/unpublish")
+
+    def test_unpublish_signature_is_exactly_self_and_data(self):
+        self.assertEqual(list(inspect.signature(Taxonomy.unpublish).parameters), ["self", "data"])

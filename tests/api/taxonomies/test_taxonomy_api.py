@@ -52,7 +52,7 @@ class TaxonomyApiTests(unittest.TestCase):
         response = self.client.stack(api_key).taxonomy(taxonomy_uid).delete()
         self.assertEqual(response.status_code, 200)
 
-    # Publish / localize / unlocalize. Environments, locales and branches are looked up on the
+    # Publish / unpublish / localize / unlocalize. Environments, locales and branches are looked up on the
     # stack that runs the suite; a test skips with a reason when the stack has none to use.
     # Taxonomies are created per test with a unique UID and deleted in cleanup.
 
@@ -95,6 +95,20 @@ class TaxonomyApiTests(unittest.TestCase):
                           "not treated as 'no main branch'")
         return [branch["uid"] for branch in response.json().get("branches", [])]
 
+    def _unpublish_on_cleanup(self, data):
+        # Publish leaves a job (and published state) on the stack: unpublish the same payload on cleanup.
+        # Registered right after the publish call and before any assertion, so a failed assertion still cleans up,
+        # and after _create_taxonomy's cleanup, so it runs before the taxonomy DELETE (LIFO).
+        # Best effort: it never asserts and never raises, so a cleanup failure cannot error the test.
+        def _unpublish():
+            try:
+                response = self.client.stack(api_key).taxonomy().unpublish(data)
+                if not 200 <= response.status_code < 300:
+                    print(f"[cleanup] unpublish returned {response.status_code}: {response.text}")
+            except Exception as error:
+                print(f"[cleanup] unpublish failed: {error}")
+        self.addCleanup(_unpublish)
+
     def test_publish_one_taxonomy_to_one_environment_and_locale_returns_acknowledgement(self):
         environments = self._environment_names()
         locales = self._locale_codes()
@@ -107,6 +121,7 @@ class TaxonomyApiTests(unittest.TestCase):
             "items": [{"uid": uid}]
         }
         response = self.client.stack(api_key).taxonomy().publish(data)
+        self._unpublish_on_cleanup(data)
         # The API accepts the publish job; it does not report that publishing completed.
         self.assertTrue(200 <= response.status_code < 300, response.text)
         body = response.json()
@@ -124,6 +139,7 @@ class TaxonomyApiTests(unittest.TestCase):
             "items": [{"uid": uid}]
         }
         response = self.client.stack(api_key).taxonomy().publish(data)
+        self._unpublish_on_cleanup(data)
         self.assertTrue(200 <= response.status_code < 300, response.text)
         body = response.json()
         self.assertTrue("notice" in body or "job_id" in body, body)
@@ -149,6 +165,38 @@ class TaxonomyApiTests(unittest.TestCase):
         taxonomy = self.client.stack(api_key).taxonomy()
         taxonomy.add_header("branch", "main")
         response = taxonomy.publish(data)
+        self._unpublish_on_cleanup(data)
+        self.assertTrue(200 <= response.status_code < 300, response.text)
+        body = response.json()
+        self.assertTrue("notice" in body or "job_id" in body, body)
+
+    def test_unpublish_one_taxonomy_returns_acknowledgement(self):
+        environments = self._environment_names()
+        locales = self._locale_codes()
+        if not environments or not locales:
+            self.skipTest("stack has no environment or locale to unpublish from")
+        uid = self._create_taxonomy()
+        data = {
+            "locales": [locales[0]],
+            "environments": [environments[0]],
+            "items": [{"uid": uid}]
+        }
+        published = self.client.stack(api_key).taxonomy().publish(data)
+        # The unpublish below is the test's subject and is also what undoes the publish, so a cleanup is registered
+        # only when it did not succeed (a second unpublish after a 2xx would be redundant). It runs before any
+        # assertion, so a failed publish assertion still leaves the stack unpublished. If it raises, or answers
+        # non-2xx, the best-effort cleanup retries the same unpublish once (it never asserts or raises) before the
+        # taxonomy DELETE; a raised exception still errors the test.
+        try:
+            response = self.client.stack(api_key).taxonomy().unpublish(data)
+        except Exception:
+            self._unpublish_on_cleanup(data)
+            raise
+        if not 200 <= response.status_code < 300:
+            self._unpublish_on_cleanup(data)
+        self.assertTrue(200 <= published.status_code < 300, published.text)
+        # Like publish, the API accepts the job; it does not report that unpublishing completed.
+        # The status code and body are not fully documented. This only checks for a 2xx and a notice or job_id.
         self.assertTrue(200 <= response.status_code < 300, response.text)
         body = response.json()
         self.assertTrue("notice" in body or "job_id" in body, body)

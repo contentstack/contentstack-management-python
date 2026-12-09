@@ -6,7 +6,7 @@
 
 #### Date: 04 December 2026
 
-- Taxonomy: added `publish(data)`, `localize(data, locale)` and `unlocalize(locale)`. A 2xx on publish means accepted, not completed. (DX-10478)
+- Taxonomy: added `publish(data)`, `unpublish(data)`, `localize(data, locale)` and `unlocalize(locale)`. A 2xx on publish or unpublish means accepted, not completed. Unpublish removes the taxonomy and its terms from the chosen environments and locales; entries that reference its terms stay published, but the terms stop resolving in delivery responses. (DX-10478)
 
 ---
 ## v1.12.0
