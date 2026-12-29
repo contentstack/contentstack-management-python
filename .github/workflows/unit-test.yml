@@ -24,10 +24,10 @@ jobs:
 
       - name: Run tests and coverage
         run: |
-          coverage run  -m pytest tests/unit/
-          coverage report --include="tests/unit/*" -m > coverage_report.txt
-          coverage xml --include="tests/unit/*" -o coverage.xml
-          coverage html --include="tests/unit/*"
+          coverage run --source=contentstack_management -m pytest tests/unit/
+          coverage report -m > coverage_report.txt
+          coverage xml -o coverage.xml
+          coverage html
           coverage-badge -o coverage.svg
 
       - name: Upload coverage artifact
