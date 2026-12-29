@@ -22,6 +22,10 @@ jobs:
           pip install coverage pytest coverage-badge "setuptools<81"
 
 
+      # The region list is part of the package and is not in git; a build downloads it too
+      - name: Download the region list
+        run: python scripts/download_regions.py
+
       - name: Run tests and coverage
         run: |
           coverage run --source=contentstack_management -m pytest tests/unit/
